@@ -1588,6 +1588,13 @@ const jp = k => keys[k] && !prev[k];
 const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyZ: 'a', Space: 'a', KeyJ: 'a', KeyX: 'b', KeyK: 'b', Escape: 'b', Enter: 'start', KeyQ: 'l', KeyE: 'r', KeyU: 'l', KeyO: 'r' };
 addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k) { keys[k] = 1; e.preventDefault(); audioInit(); } });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = 0; });
+// v0.47.2 (coop, #36): a key released while the window is unfocused sends its keyup to the other window,
+// so keys[k] stays 1 and the menu keeps cycling with no input until the key is tapped in-game again. Clear
+// held input on blur and when the page is hidden; dpadUpdate() re-derives any D-pad pointer still down, so
+// touch input (which shares the same keys[] array) is unaffected.
+const clearKeys = () => { for (const k in keys) keys[k] = 0; dpadUpdate(); };
+addEventListener('blur', clearKeys);
+addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
 function buzz() { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { } }
 // d-pad
 const dpad = document.getElementById('dpad');
