@@ -1276,9 +1276,13 @@ function updateBattle(dt) {
     if (jp('right')) { infoPage = (infoPage + 1) % INFO_PAGES.length; sfx.move(); }
     if (jp('b')) { sfx.back(); B.mode = 'menu'; }
     else if (jp('a')) {
-      const mv = lead().moves[B.msel];
-      if (mv.pp <= 0) { sfx.bump(); say(['No PP left for this move!'], () => B.mode = 'moves'); }
-      else if (lockedMove(lead(), 'me') && lockedMove(lead(), 'me') !== mv.id) { sfx.bump(); say([`${nameOf(lead())} is locked into ${MOVES[lockedMove(lead(), 'me')].name} by its ${ITEMS[lead().item].name}!`], () => B.mode = 'moves'); }
+      const mv = lead().moves[B.msel], lock = lockedMove(lead(), 'me');
+      // v0.47.2 (coop, #28): never leave the player with no action. When every move is unusable (all out
+      // of PP, or the only usable one is a choice-lock dry), the picked move plays anyway — the battle sim
+      // AI already ignores PP when none are left (odds.js:14). Keeps the "No PP left" nudge when a real pick exists.
+      const usable = lead().moves.some(m => m.pp > 0 && (!lock || m.id === lock));
+      if (mv.pp <= 0 && usable) { sfx.bump(); say(['No PP left for this move!'], () => B.mode = 'moves'); }
+      else if (lock && lock !== mv.id) { sfx.bump(); say([`${nameOf(lead())} is locked into ${MOVES[lock].name} by its ${ITEMS[lead().item].name}!`], () => B.mode = 'moves'); }
       else { sfx.ok(); battleTurn({ move: B.msel + 1 }); }
     }
   }
