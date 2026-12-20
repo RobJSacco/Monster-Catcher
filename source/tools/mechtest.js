@@ -132,6 +132,30 @@ const oddsJs = process.argv[3] ? path.resolve(process.argv[3]) : null;
     T('keystone + reshuffle', () => { const s = DATA.species.find(x => x.abilities.length > abilN(x.id) + 1 && !x.sig); const m = newMon(s.id, 30); team = [m]; B = null; const before = m.abils.slice();
       bag.keystone = 1; abilItem('keystone', m, () => {}); const pick = menu.items[0]; pick.fn(); const want = menu.items[0].ab; menu.items[0].fn(); ok('keystone picks', m.abils[0] === want && !before.includes(want) && !bag.keystone, [before, m.abils]);
       bag.reshuffle_seed = 1; const b2 = m.abils.slice(); abilItem('reshuffle_seed', m, () => {}); menu.items[1].fn(); ok('reshuffle rerolls one', m.abils[1] !== b2[1] && s.abilities.includes(m.abils[1]) && m.abils[0] === b2[0], [b2, m.abils]); menu = null; });
+    // v0.47.2 (coop, #28): trapped + out of PP + no pods used to soft-lock a wild battle — every menu
+    // command bounced and B.turn never advanced, so the only way out was closing the game. The player must
+    // always have a way to act; the AI already plays an out-of-PP move when none have PP left (odds.js:14).
+    T('no soft-lock: trapped + out of PP + no pods', () => {
+      const press = k => { prev[k] = 0; keys[k] = 1; updateBattle(16); keys[k] = 0; prev[k] = 0; };
+      fight([DUMMY], [DUMMY], { wild: true, foeAb: ['shadow_trap'], meBench: [1] });
+      ok('player trapped (setup)', isTrapped('me'));
+      bag = {}; team.forEach(m => m.moves.forEach(mv => mv.pp = 0)); // no pods, every move out of PP
+      const t0 = B.turn || 0;
+      B.mode = 'menu'; B.sel = 0; press('a'); // FIGHT
+      ok('FIGHT opens the moves menu', B.mode === 'moves');
+      B.msel = 0; press('a'); // use the 0-PP move
+      ok('a turn plays out of the stuck menu', B.turn > t0 || B.over, [t0, B.turn, B.mode]);
+    });
+    T('no soft-lock: choice-locked move out of PP', () => {
+      const press = k => { prev[k] = 0; keys[k] = 1; updateBattle(16); keys[k] = 0; prev[k] = 0; };
+      fight(['bump', 'harden', 'sear_mark', 'jolt_wave'], [DUMMY], { wild: true, foeAb: ['shadow_trap'], meBench: [1] });
+      lead().item = 'oath_band'; B.st.me.lock = lead().moves[0].id; lead().moves[0].pp = 0; bag = {}; // locked move dry
+      ok('lead locked into move 0', lockedMove(lead(), 'me') === lead().moves[0].id);
+      const t0 = B.turn || 0;
+      B.mode = 'menu'; B.sel = 0; press('a'); // FIGHT
+      B.msel = 0; press('a'); // the locked 0-PP move still plays
+      ok('locked 0-PP move plays (no soft-lock)', B.turn > t0 || B.over, [t0, B.turn, B.mode]);
+    });
     // rollouts through the sim's sandbox, every new mechanic in play
     if (typeof ODDS !== 'undefined') T('odds rollouts', () => {
       const ids = Object.keys(MOVES).filter(k => ['burn','paralyze','sleep','confuse','multi','protect','screen','mist','haze','hazard','defog','spin','phaze','trap','bind','charge','recharge','weather'].includes((MOVES[k].effect || {}).kind));
