@@ -132,6 +132,21 @@ const oddsJs = process.argv[3] ? path.resolve(process.argv[3]) : null;
     T('keystone + reshuffle', () => { const s = DATA.species.find(x => x.abilities.length > abilN(x.id) + 1 && !x.sig); const m = newMon(s.id, 30); team = [m]; B = null; const before = m.abils.slice();
       bag.keystone = 1; abilItem('keystone', m, () => {}); const pick = menu.items[0]; pick.fn(); const want = menu.items[0].ab; menu.items[0].fn(); ok('keystone picks', m.abils[0] === want && !before.includes(want) && !bag.keystone, [before, m.abils]);
       bag.reshuffle_seed = 1; const b2 = m.abils.slice(); abilItem('reshuffle_seed', m, () => {}); menu.items[1].fn(); ok('reshuffle rerolls one', m.abils[1] !== b2[1] && s.abilities.includes(m.abils[1]) && m.abils[0] === b2[0], [b2, m.abils]); menu = null; });
+    // v0.47.2 (coop, #36): a held arrow released while the window was unfocused left keys[k] stuck at 1 (its
+    // keyup landed on the other window), so the menu kept cycling with no input. Drives the real keydown/keyup/blur
+    // handlers the game uses.
+    T('no stuck scroll: held key cleared on blur (#36)', () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' }));
+      ok('held ArrowDown sets keys.down', keys.down === 1, keys.down);
+      window.dispatchEvent(new Event('blur'));
+      ok('blur clears held keys', keys.down === 0, keys.down);
+    });
+    T('normal keyup still clears (#36)', () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown' }));
+      ok('held ArrowDown sets keys.down', keys.down === 1, keys.down);
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowDown' }));
+      ok('keyup still clears keys.down', keys.down === 0, keys.down);
+    });
     // rollouts through the sim's sandbox, every new mechanic in play
     if (typeof ODDS !== 'undefined') T('odds rollouts', () => {
       const ids = Object.keys(MOVES).filter(k => ['burn','paralyze','sleep','confuse','multi','protect','screen','mist','haze','hazard','defog','spin','phaze','trap','bind','charge','recharge','weather'].includes((MOVES[k].effect || {}).kind));
