@@ -5,6 +5,7 @@
 //     onto its tile must work (it threw: no target registered)
 //  2. the TRAILSCOPE list on its last row as the clock crosses into the hour where that route's table is shorter, then A
 //     (the cursor pointed past the end and threw). The route is picked from the data at run time; no shrinking table fails.
+//  3. a tap on the on-screen D-pad that starts and ends between two frames (it was lost, #37), with real pointer events
 // The game loop runs on a test-driven clock (requestAnimationFrame stepped by the test, as in savetest.js) and seeded
 // random rolls, so every key press lands on a known frame and nothing waits on wall time.
 // Usage: node tools/worldtest.js [webDir]   -> exit 1 on any failure.
@@ -106,7 +107,33 @@ function helpers() {
     return done();
   });
 
+  // 3. D-pad taps shorter than a frame (#37). No frame runs unless the test steps one, so the timing is exact.
+  {
+    const e0 = await p.evaluate(() => __errs.length), T3 = 'D-pad taps', ok = (cond, what) => { if (!cond) fails.push(`${T3}: ${what}`); return cond; };
+    const box = await p.locator('#dpad').boundingBox(), at = { up: [.5, .15], down: [.5, .85], left: [.15, .5], right: [.85, .5], mid: [.5, .5] };
+    const move = d => p.mouse.move(box.x + box.width * at[d][0], box.y + box.height * at[d][1]);
+    const press = async d => { await move(d); await p.mouse.down(); }, lift = () => p.mouse.up();
+    const frames = n => p.evaluate(n => { __frames(n); return menu ? menu.i : -1; }, n), held = () => p.evaluate(() => ['up', 'down', 'left', 'right'].filter(k => keys[k]).join());
+    if (ok(await p.evaluate(() => { __T().P('start'); return __where() === 'pause menu' && menu.i === 0 && menu.items.slice(0, 3).every(it => !it.disabled); }), 'START did not open the pause menu on its first entry')) {
+      let i;
+      await press('down'); await lift(); i = await frames(5); ok(i === 1, `a tap between two frames should move the cursor once, to 1, got ${i}`); ok(await held() === '', `still held after a tap: ${await held()}`);
+      await press('up'); await frames(1); await lift(); i = await frames(5); ok(i === 0, `a tap held for one frame should move the cursor once, to 0, got ${i}`);
+      await press('down'); await move('mid'); await lift(); i = await frames(5); ok(i === 1, `a tap that slides to the middle should still move once, to 1, got ${i}`);
+      await press('down'); await move('up'); await lift(); i = await frames(5); ok(i === 0, `a tap that slides from down to up should move up only, to 0, got ${i}`);
+      await press('down'); i = await frames(26); ok(i === 2, `holding for 26 frames (first repeat after 0.35 s, next after 0.12 s) should move the cursor twice, to 2, got ${i}`);
+      await lift(); ok(await held() === '', `a hold the game has seen should end at once, still held: ${await held()}`); const j = await frames(30); ok(j === i, `the cursor moved after the hold ended, ${i} to ${j}`);
+      const dir = await p.evaluate(() => { const { P, field, spot, put } = __T(); P('b'); field('closing the pause menu'); window.tryEncounter = () => false; setArea('town');
+        const free = (x, y) => !blocked(x, y, player) && tileAt(x, y) !== 'L' && !(AREA.warps || []).some(w => w.x === x && w.y === y), s = spot((x, y) => free(x, y) && free(x + 1, y) && free(x + 2, y));
+        if (!s) return null; put(s[0], s[1], 'right'); __frames(2); return s; });
+      if (ok(dir, 'no three free tiles in a row in town')) {
+        await press('right'); await lift(); await frames(40);
+        const [x, y, m] = await p.evaluate(() => [player.x, player.y, player.moving]); ok(x === dir[0] + 1 && y === dir[1] && !m, `a tap the way you face should walk one tile, from ${dir} to ${dir[0] + 1},${dir[1]}, got ${x},${y}`);
+      }
+    }
+    for (const e of (await p.evaluate(n => __errs.slice(n), e0)).concat(perr.splice(0))) fails.push(`${T3}: page error: ${e}`);
+  }
+
   await b.close();
-  console.log(fails.length ? `WORLDTEST FAILED (${fails.length})\n` + fails.join('\n') : 'WORLDTEST PASSED (2 checks)');
+  console.log(fails.length ? `WORLDTEST FAILED (${fails.length})\n` + fails.join('\n') : 'WORLDTEST PASSED (3 checks)');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error('WORLDTEST ERROR:', e); process.exit(2); });

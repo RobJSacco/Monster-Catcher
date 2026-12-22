@@ -1847,6 +1847,7 @@ function buzz() { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {
 // d-pad
 const dpad = document.getElementById('dpad');
 const dpadPtrs = new Map();
+let dpadTap = null; // a direction no frame has seen yet: it outlives a quick release so the tap is not lost (#37)
 function dpadUpdate() {
   keys.up = keys.down = keys.left = keys.right = 0;
   const r = dpad.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1856,6 +1857,8 @@ function dpadUpdate() {
     if (Math.hypot(dx, dy) < r.width * 0.12) continue;
     dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
+  if (dir && !prev[dir]) dpadTap = dir;
+  dir = dir || dpadTap;
   if (dir) keys[dir] = 1;
   for (const d of ['up', 'down', 'left', 'right']) dpad.classList.toggle('p-' + d, !!keys[d]);
 }
@@ -2239,6 +2242,7 @@ function loop() {
   flushLayer();
   if (fade > 0) { sc.fillStyle = `rgba(0,0,0,${fade})`; sc.fillRect(0, 0, scr.width, scr.height); }
   prev = Object.assign({}, keys);
+  if (dpadTap) { dpadTap = null; dpadUpdate(); } // seen now: back to what is really held
   requestAnimationFrame(loop);
 }
 
