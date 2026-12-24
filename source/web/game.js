@@ -2606,7 +2606,10 @@ for (const el of document.querySelectorAll('[data-k]')) {
 addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- audio (tiny synth) ----------
-let AC = null, soundOn = localStorage.getItem('mc_sound') !== '0';
+// the browser can refuse storage: blocked (even reading throws) or full (writing throws). Neither may stop the game.
+function readStore(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function writeStore(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { console.error('storage refused', k, e); return false; } }
+let AC = null, soundOn = readStore('mc_sound') !== '0';
 function audioInit() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); }
 function tone(f, d, type = 'square', v = .06, when = 0, f2) {
   if (!AC || !soundOn) return;
@@ -2719,7 +2722,11 @@ function goScene(s, fn) { fadeTo = { s, fn, t: 0 }; }
 let saveBad = false;
 function hasSave() { try { const s = JSON.parse(localStorage.getItem('mc_save')); return !saveBad && !!s && Array.isArray(s.team) && (s.team.length > 0 || Array.isArray(s.storage) && s.storage.length > 0); } catch (e) { return false; } }
 function playable() { drawWorld(); for (const m of team.concat(storage)) for (const k of STATS) if (!Number.isFinite(maxHp(m) + statOf(m, k))) throw new Error(`no stats for #${m.id}`); }
-function saveGame() { localStorage.setItem('mc_save', JSON.stringify(Object.assign({ v: 5, area: areaName, x: player.x, y: player.y, dir: player.dir, bx: buddy.x, by: buddy.y }, monsterSave()))); saveBad = false; }
+function saveGame() { // false if the browser would not store it (an earlier save is then still there)
+  const ok = writeStore('mc_save', JSON.stringify(Object.assign({ v: 5, area: areaName, x: player.x, y: player.y, dir: player.dir, bx: buddy.x, by: buddy.y }, monsterSave())));
+  if (ok) saveBad = false;
+  return ok;
+}
 function titleMenu() {
   openMenu({
     x: 44, y: 88, w: 72, i: hasSave() ? 1 : 0, items: [ // v0.26.11 (Rob): cursor starts on CONTINUE when a save exists
@@ -2738,8 +2745,8 @@ function pauseMenu() {
       { label: 'CARD', fn: () => { menu = null; tcView = {}; } },
       { label: 'QUESTS', fn: () => { menu = null; tcView = { quests: true }; } },
       { label: 'SCOPE', fn: () => { menu = null; openScope(); } },
-      { label: 'SAVE', fn: () => { menu = null; saveGame(); sfx.save(); say(['Game saved!']); } },
-      { label: 'SOUND:' + (soundOn ? 'ON' : 'OFF'), fn: () => { soundOn = !soundOn; localStorage.setItem('mc_sound', soundOn ? '1' : '0'); menu.items[menu.i].label = 'SOUND:' + (soundOn ? 'ON' : 'OFF'); } },
+      { label: 'SAVE', fn: () => { menu = null; if (saveGame()) { sfx.save(); say(['Game saved!']); } else { sfx.bump(); say(['The game was NOT saved.', 'Storage is full or blocked on this device. Free some space or allow storage, then SAVE again.']); } } },
+      { label: 'SOUND:' + (soundOn ? 'ON' : 'OFF'), fn: () => { soundOn = !soundOn; writeStore('mc_sound', soundOn ? '1' : '0'); menu.items[menu.i].label = 'SOUND:' + (soundOn ? 'ON' : 'OFF'); } },
       { label: 'TITLE', fn: () => { menu = null; goScene('title', titleMenu); } },
     ]
   });
