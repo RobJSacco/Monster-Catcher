@@ -16,6 +16,8 @@
 //  (f) odd saves the loader recovers (no follower position, a pre-v4 trail save, no dir, IVs without EVs, no box list,
 //      unusable HP or healing values, one missing stat, an empty party with boxed monsters): must load and play,
 //      including the first passive-healing tick
+//  (h) storage the browser refuses, full (writes throw) or blocked (reads throw too): the title still comes up, SOUND
+//      still switches, SAVE says the game was not saved, an earlier save is untouched, and the game keeps running
 // The game loop runs on a test-driven clock (requestAnimationFrame stepped by the test), so every key press lands on a
 // known frame and nothing waits on wall time. Usage: node tools/savetest.js [webDir]   -> exit 1 on any failure.
 'use strict';
@@ -127,9 +129,12 @@ const same = (a, b) => canon(strip(a)) === canon(strip(b));
   const F = (tag, m) => fails.push(`${tag}: ${m}`);
   let clock = Date.UTC(2026, 0, 1); // Date.now() in every page: a fixed origin, carried from page to page, moved only by __later
   const shut = async p => { clock = await p.evaluate(() => Date.now()); await p.close(); };
-  const open = async (save, sound) => {
+  const open = async (save, sound, refuse) => { // refuse: 'full' or 'blocked' storage, from before the game loads
     const p = await b.newPage({ viewport: { width: 480, height: 432 } }), perr = []; p.on('pageerror', e => perr.push(e.message));
     await p.addInitScript(harness, [save, sound, clock]); await p.addInitScript(`window.__tour = ${tour}`);
+    if (refuse) await p.addInitScript(how => { const no = () => { throw new DOMException(`storage is ${how}`, how === 'full' ? 'QuotaExceededError' : 'SecurityError'); };
+      window.__stored = localStorage.getItem.bind(localStorage); // what is really stored, for the test
+      if (how === 'full') Storage.prototype.setItem = no; else Object.defineProperty(window, 'localStorage', { get: no }); }, refuse);
     await p.goto('file://' + path.join(WEB, 'index.html'));
     await p.waitForFunction(() => typeof __frames === 'function' && typeof SPR !== 'undefined' && SPR.player && (__frames(2), scene === 'title' && !!menu), null, { timeout: 15000, polling: 20 });
     return { p, perr };
@@ -334,8 +339,28 @@ const same = (a, b) => canon(strip(a)) === canon(strip(b));
   }
   for (const n of [2, 3]) { const { p } = await open(JSON.stringify(Object.assign(clone(FIX), { badges: ['coquina', 'blossom', 'liftoff'].slice(0, n), area: 'town', x: 7, y: 22, bx: 7, by: 21 })));
     const there = await p.evaluate(() => { __pick('CONTINUE'); __press('a'); __frames(30); return npcs.some(q => q.beat === 'b1_lab'); }); await shut(p); if (!there) F(`${n}-badge save`, 'Tully is not in Palm Haven'); }
+  // (h) storage the browser refuses
+  const REFUSE = ['full', 'blocked'];
+  for (const how of REFUSE) {
+    const tag = `${how} storage`, before = JSON.stringify(FIX), o = await open(before, null, how).catch(e => e);
+    if (!o.p) { F(tag, 'the title screen never came up'); continue; }
+    const r = await o.p.evaluate(() => { const r = { cont: __pick('CONTINUE') }, read = () => { let t = ''; for (let k = 0; k < 40 && dialog; k++) { t += dialog.pages[dialog.i].join(' ') + ' '; __press('b', 2); } return t; };
+      if (!r.cont) __pick('START'); __press('a'); __frames(30); read(); r.start = __where();
+      __press('start'); __pick(/^SOUND:/); const on = soundOn; __press('a'); r.sound = soundOn === !on && !!menu && menu.items[menu.i].label === 'SOUND:' + (soundOn ? 'ON' : 'OFF'); __press('b');
+      __press('start'); __pick('SAVE'); __press('a'); r.said = read(); r.end = __where();
+      const x = [player.x, player.y, player.dir].join(); for (const k of ['up', 'down', 'left', 'right']) { keys[k] = 1; __frames(20); keys[k] = 0; __frames(20); } r.moved = [player.x, player.y, player.dir].join() !== x;
+      return Object.assign(r, { left: __stored('mc_save'), errs: __errs.slice() }); });
+    await shut(o.p); const errs = [...new Set(r.errs.concat(o.perr))];
+    if (errs.length) F(tag, `the game froze: ${errs[0]}`);
+    if (r.cont !== (how === 'full')) F(tag, r.cont ? 'CONTINUE is offered with nothing to read' : 'CONTINUE is greyed out although the save can be read');
+    if (r.start !== 'field') F(tag, `after the title screen the game is on '${r.start}', not the field`);
+    if (!r.sound) F(tag, 'SOUND did not switch, or its label did not follow');
+    if (!/not saved/i.test(r.said) || /Game saved/.test(r.said)) F(tag, `SAVE said: ${r.said || 'nothing'}`);
+    if (r.end !== 'field' || !r.moved) F(tag, `after SAVE the player cannot walk (on '${r.end}')`);
+    if (r.left !== before) F(tag, 'the earlier save was changed');
+  }
   await b.close();
-  const n = extra + 3 + TOP.length + Object.keys(MON).length + Object.keys(edge).length + 4 + Object.keys(BAD).length + Object.keys(ODD).length;
+  const n = extra + REFUSE.length + 3 + TOP.length + Object.keys(MON).length + Object.keys(edge).length + 4 + Object.keys(BAD).length + Object.keys(ODD).length;
   const u = [...new Set(fails)];
   console.log(u.length ? `SAVETEST FAILED (${u.length})\n` + u.slice(0, 40).join('\n') + (u.length > 40 ? `\n... and ${u.length - 40} more` : '') : `SAVETEST PASSED (${n} saves, ${((Date.now() - t0) / 1000).toFixed(0)}s)`);
   process.exit(fails.length ? 1 : 0);
