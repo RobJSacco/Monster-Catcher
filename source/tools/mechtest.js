@@ -152,6 +152,27 @@ const oddsJs = process.argv[3] ? path.resolve(process.argv[3]) : null;
       const old = [say, flashThen]; let foe = null; flashThen = f => f(); const sb = startBattle; startBattle = (m, id) => { foe = id; };
       beatTalk('b1_lab'); ok('battle starts, not done yet', foe === 'tully1' && !story.length, foe); startBattle = sb; flashThen = old[1];
       finishBeat('b1_lab'); ok('done + stays', story.includes('b1_lab') && !!tully() && monsterSave().story.length === 1); resetWorld(null); });
+    // #29: the player must never be left with nobody conscious. A double knockout on the last foe, the PC, and a team already in that state.
+    const pump = () => { for (let i = 0; i < 50 && B && B.faint; i++) animateBars(1); }; // play the faint animation; the battle carries on when it ends
+    const arrive = () => { const f = fadeTo; fadeTo = null; if (f) { scene = f.s; f.fn && f.fn(); } return f; }; // finish the scene fade
+    T('double knockout on the last foe (#29)', () => { const { me } = fight(['bump'], [DUMMY], { wild: true, foeAb: ['last_word'] }); B.foe.hp = 1; me.hp = 1; turn(0); pump();
+      ok('double KO: both went down, the foe counted first', has('LAST WORD') && has('fainted!'), me.hp);
+      ok('double KO: you hurry home', has('no monsters left to fight') && has('hurried home'), log.slice(-4));
+      ok('double KO: team healed, none left at 0 HP', team.every(m => m.hp === maxHp(m)), team.map(m => m.hp));
+      const f = arrive(); ok('double KO: back home, battle closed', !!f && f.s === 'world' && B === null && areaName === 'town', [f && f.s, !!B, areaName]); });
+    T('a win with a monster standing ends as before (#29)', () => { fight(['bump'], [DUMMY], { wild: true }); endBattle(); ok('normal win: no trip home', !has('hurried home') && !!fadeTo && fadeTo.s === 'world', log.slice(-2)); arrive(); ok('normal win: battle closed', B === null); });
+    T('no battle for a team with nobody conscious (#29)', () => { B = null; fadeTo = null; log.length = 0; scene = 'world'; const a = mk(NORMAL, 20, [DUMMY]); a.hp = 0; team = [a]; startBattle(mk(NORMAL, 5, [DUMMY]));
+      ok('all fainted: the battle does not open', B === null && scene === 'world' && has('no shape to fight'), [scene, !!B]); ok('all fainted: team healed', a.hp === maxHp(a), a.hp);
+      const f = arrive(); ok('all fainted: taken home', !!f && f.s === 'world' && areaName === 'town', [f && f.s, areaName]); });
+    T('PC keeps a monster that can fight (#29)', () => { B = null; log.length = 0; const a = mk(NORMAL, 20, [DUMMY]), b = mk(NORMAL, 20, [DUMMY]), c = mk(NORMAL, 20, [DUMMY]); b.hp = 0; team = [a, b]; storage = [];
+      const refused = () => team.includes(a) && !storage.includes(a) && has('last monster that can fight');
+      pcView = { box: 0, side: 'team', ti: 0, sel: 0, held: null }; pcActions(pcView, a); menu.items[0].fn(); ok('PC: DEPOSIT refuses the last able monster', refused(), team.length);
+      log.length = 0; pcView = { box: 0, side: 'box', ti: 0, sel: 0, held: a }; pcPlace(pcView); ok('PC: MOVE to an empty box slot refuses it', refused() && pcView.held === a, team.length);
+      log.length = 0; c.hp = 0; c.box = 0; storage = [c]; pcPlace(pcView); ok('PC: trading it for a fainted box monster is refused', refused() && storage.includes(c), team.length);
+      c.hp = maxHp(c); pcPlace(pcView); ok('PC: trading it for a healthy box monster is allowed', team.includes(c) && storage.includes(a) && !team.includes(a), team.length);
+      delete a.box; delete c.box; team = [a, b]; storage = []; pcView = { box: 0, side: 'team', ti: 1, sel: 0, held: null }; pcActions(pcView, b); menu.items[0].fn(); ok('PC: a fainted monster can still be deposited', !team.includes(b) && storage.includes(b), team.length);
+      delete b.box; team = [a, b, c]; storage = []; b.hp = 0; pcActions(pcView, a); menu.items[0].fn(); ok('PC: an able monster can be deposited while another can fight', !team.includes(a) && storage.includes(a), team.length);
+      storage = []; menu = null; pcView = null; });
     // rollouts through the sim's sandbox, every new mechanic in play
     if (typeof ODDS !== 'undefined') T('odds rollouts', () => {
       const ids = Object.keys(MOVES).filter(k => ['burn','paralyze','sleep','confuse','multi','protect','screen','mist','haze','hazard','defog','spin','phaze','trap','bind','charge','recharge','weather'].includes((MOVES[k].effect || {}).kind));

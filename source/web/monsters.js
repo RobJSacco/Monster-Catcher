@@ -498,6 +498,8 @@ const lead = () => team[0];
 const foeTag = () => B && B.trainer ? 'Foe ' : 'Wild ';
 const trName = t => `${t.class} ${t.name}`;
 function startBattle(foe, trainerId, practice) {
+  // #29: nobody on the team can fight (a save from before the fix can hold such a team): go home and heal, no battle
+  if (!practice && !team.some(m => m.hp > 0)) return say(['Your monsters are in no shape to fight!', 'You hurried home in a panic...'], whiteout);
   scene = 'battle';
   B = { foe, mode: 'msg', sel: 0, msel: 0, dispFoe: foe.hp, dispMe: lead().hp, st: { me: freshStages(), foe: freshStages() }, field: [], sides: { me: [], foe: [] }, shake: null, pod: null, part: new Set(), evo: [], t: 0, bar: { me: {}, foe: {} }, gone: { me: false, foe: false }, faint: null, waitBars: null };
   // team order is the player's (v0.15): battles reorder a working copy only; endBattle/whiteout restore it.
@@ -1229,7 +1231,7 @@ function battleCatch(podId) {
   } });
 }
 // losing (all fainted, or a forfeit): home to Mom, team healed, order restored. No money lost.
-function whiteout() { B.over = true; restoreOrder(); healAll(); goScene('world', () => { setArea('town'); player = ent(7, 21, SPR.player, 'down'); buddy = ent(7, 22, buddyArt(), 'up'); B = null; say(['Mom: "Oh my! Let me patch everyone up."', 'Your team was fully healed!']); }); }
+function whiteout() { if (B) B.over = true; restoreOrder(); healAll(); goScene('world', () => { setArea('town'); player = ent(7, 21, SPR.player, 'down'); buddy = ent(7, 22, buddyArt(), 'up'); B = null; say(['Mom: "Oh my! Let me patch everyone up."', 'Your team was fully healed!']); }); }
 // v0.21.1 (Rob): trainer battles have FORFEIT instead of RUN; it counts as a loss (same as a whiteout). A confirms, B backs out.
 function battleForfeit() {
   openMenu({ x: 94, y: 100, w: 66, onBack: () => { menu = null; B.mode = 'menu'; }, items: [{ label: 'FORFEIT', fn: () => { menu = null; B.mode = 'msg';
@@ -1249,6 +1251,8 @@ function restoreOrder() { if (!B || !B.order) return; const now = team; team = B
 function endBattle() {
   if (!B.practice) restoreOrder();
   if (B.practice) { const pr = B.practice; B.over = true; goScene('world', () => { team = pr.saved; B = null; }); return; }
+  // #29: the last foe and your last monster went down in the same turn. The win stands, but nobody is left to walk on with.
+  if (!team.some(m => m.hp > 0)) return say(['You have no monsters left to fight!', 'You hurried home in a panic...'], whiteout);
   B.over = true; const evo = B.evo.filter(m => team.includes(m) || storage.includes(m));
   goScene('world', () => { B = null; runEvos(evo); });
 }
@@ -2413,6 +2417,9 @@ function pcMenu() { pcView = { box: 0, side: 'team', ti: 0, sel: 0, held: null }
 const freeBox = pref => [pref, ...Array(BOXES).keys()].find(i => boxMons(i).length < BOX_CAP);
 function pcToBox(m, b) { team.splice(team.indexOf(m), 1); m.box = b; healMon(m); storage.push(m); if (m.comp) setFollower(null); }
 function pcToTeam(m) { storage.splice(storage.indexOf(m), 1); delete m.box; team.push(m); }
+// #29: the team has to keep a monster that can fight, or the next battle opens on a fainted lead
+const pcLastAble = m => m.hp > 0 && !team.some(x => x !== m && x.hp > 0);
+const pcNoLastAble = m => { sfx.bump(); say([`${nameOf(m)} is your last monster that can fight!`]); };
 function pcAt(v) { return v.side === 'team' ? team[v.ti] : boxMons(v.box)[v.sel]; }
 function pcPlace(v) {
   const h = v.held, occ = pcAt(v), inTeam = team.includes(h);
@@ -2422,12 +2429,14 @@ function pcPlace(v) {
     if (inTeam && oTeam) { const i = team.indexOf(h), j = team.indexOf(occ); team[i] = occ; team[j] = h; }
     else if (!inTeam && !oTeam) { const i = storage.indexOf(h), j = storage.indexOf(occ); storage[i] = occ; storage[j] = h; [h.box, occ.box] = [occ.box, h.box]; }
     else { const tm = inTeam ? h : occ, bx = inTeam ? occ : h, ti = team.indexOf(tm), si = storage.indexOf(bx);
+      if (pcLastAble(tm) && !(bx.hp > 0)) return pcNoLastAble(tm);
       team[ti] = bx; storage[si] = tm; tm.box = bx.box; delete bx.box; healMon(tm); if (tm.comp) setFollower(null); }
   } else if (v.side === 'team') {
     if (inTeam) { team.splice(team.indexOf(h), 1); team.push(h); }
     else { if (team.length >= 6) { sfx.bump(); say(['Your team is full! Place it on a team member to trade places.']); return; } pcToTeam(h); }
   } else {
     if (inTeam && team.length <= 1) { sfx.bump(); say(["You can't store your last monster!"]); return; }
+    if (inTeam && pcLastAble(h)) return pcNoLastAble(h);
     if (h.box !== v.box && boxMons(v.box).length >= BOX_CAP) { sfx.bump(); say([`BOX ${v.box + 1} is full!`]); return; }
     if (inTeam) pcToBox(h, v.box); else { storage.splice(storage.indexOf(h), 1); h.box = v.box; storage.push(h); }
   }
@@ -2438,6 +2447,7 @@ function pcActions(v, m) {
   const items = [
     inTeam ? { label: 'DEPOSIT', fn: () => { menu = null;
         if (team.length <= 1) { sfx.bump(); say(["You can't deposit your last monster!"]); return; }
+        if (pcLastAble(m)) return pcNoLastAble(m);
         const b = freeBox(v.box); if (b === undefined) { sfx.bump(); say(['Every box is full!']); return; }
         pcToBox(m, b); v.ti = Math.min(v.ti, Math.max(0, team.length - 1)); sfx.save(); say([`${nameOf(m)} was stored in BOX ${b + 1} and fully healed.`]); } }
       : { label: 'WITHDRAW', fn: () => { menu = null;
