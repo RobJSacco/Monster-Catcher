@@ -14,6 +14,7 @@ if [ "${SKIP_MAPTEST:-0}" != 1 ]; then
   NODE_PATH="${NODE_PATH:-/opt/node-tools/node_modules}" node tools/savetest.js web || { echo '*** BUILD FAILED: save compatibility test ***' >&2; exit 1; }
   NODE_PATH="${NODE_PATH:-/opt/node-tools/node_modules}" node tools/talktest.js web || { echo '*** BUILD FAILED: talk/quest test ***' >&2; exit 1; }
   NODE_PATH="${NODE_PATH:-/opt/node-tools/node_modules}" node tools/texttest.js web || { echo '*** BUILD FAILED: text layout test ***' >&2; exit 1; }
+  NODE_PATH="${NODE_PATH:-/opt/node-tools/node_modules}" node tools/teamtest.js web || { echo '*** BUILD FAILED: team test ***' >&2; exit 1; }
 fi
 cp web/index.html web/game.js web/monsters.js web/data.js web/assets.js web/CREDITS.txt assets/
 aapt package -f -m -0 arsc -M AndroidManifest.xml -S res -A assets -I $AJ -J build/gen -F build/unsigned.apk

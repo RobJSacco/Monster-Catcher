@@ -1512,7 +1512,7 @@ function itemInfo(row, x, y, w) {
   text(`In bag: ${own}${held ? `   Held: ${held}` : ''}`, x, y + 68, dark, 4.4);
 }
 function pickMon(title, onPick, onBack) {
-  openMenu({ x: 4, y: 4, w: 152, onBack, items: team.map(m => ({ label: `${nameOf(m).padEnd(11)}${String(m.hp).padStart(3)}/${maxHp(m)}${m.hp <= 0 ? ' FNT' : m.status ? ' ' + m.status.toUpperCase() : ''}`, fn: () => onPick(m) })) });
+  openMenu({ x: 4, y: 4, w: 152, onBack, items: team.map(m => ({ label: `${nameOf(m).padEnd(12)}${String(m.hp).padStart(3)}/${maxHp(m)}${m.hp <= 0 ? ' FNT' : m.status ? ' ' + m.status.toUpperCase() : ''}`, fn: () => onPick(m) })) });
 }
 function bagMenu(inBattle) {
   const ids = Object.keys(bag).filter(k => bag[k] > 0);
@@ -1521,7 +1521,7 @@ function bagMenu(inBattle) {
   if (!ids.length) { menu = null; say(['Your bag is empty.'], inBattle ? null : pauseMenu); return; }
   openMenu({
     x: 4, y: 4, w: 152, bag: true, info: itemInfo, onBack: back, items: ids.map(id => ({
-      label: `${itemLabel(id).padEnd(17)}x${bag[id]}`, id,
+      label: `${itemLabel(id).padEnd(20)}x${bag[id]}`, id,
       fn: () => {
         const it = ITEMS[id];
         if (inBattle) {
@@ -1566,7 +1566,7 @@ function shopRoot(shop) {
 function shopMenu(shop) {
   openMenu({
     x: 4, y: 4, w: 152, money: true, info: itemInfo, onBack: () => { const base = shop.replace(/_seeds$/, ''); if (base !== shop && DATA.shops[base]) shopRoot(base); else if (DATA.shops[shop + '_seeds']) shopRoot(shop); else shopBye(); }, items: DATA.shops[shop].map(id => ({
-      label: `${itemLabel(id).padEnd(18)}${String(ITEMS[id].price).padStart(4)}`, id,
+      label: `${itemLabel(id).padEnd(20)}${String(ITEMS[id].price).padStart(4)}`, id,
       fn: () => {
         const it = ITEMS[id];
         if (money < it.price) { menu = null; sfx.bump(); return say([`Not enough money! You have $${money}.`], () => shopMenu(shop)); } // v0.26.5
