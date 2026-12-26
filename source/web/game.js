@@ -2693,15 +2693,16 @@ function updateMenu(dt) {
 }
 function drawMenu(m) {
   const vis = Math.min(m.items.length, m.info ? 4 : 8), top = Math.max(0, Math.min(m.i - (m.info ? 1 : 3), m.items.length - vis));
-  const h = vis * 13 + 9;
+  const rowH = m.clock ? 11 : 13; // leave room for the pause menu's 40px clock and money box
+  const h = vis * rowH + 9;
   box(m.x, m.y, m.w, h);
   if (m.info) { const py = m.y + h + 1; box(m.x, py, m.w, VH - py - 1); m.info(m.items[m.i], m.x + 6, py, m.w - 12); if (m.money) text(`$${money}`, m.x + m.w - 7, VH - 6, C.uiB, 5.5, { right: true }); }
   if (m.clock) { box(m.x, m.y + h + 2, m.w, 40); text(clockText(), m.x + m.w / 2, m.y + h + 15, C.uiB, 8, { center: true }); text(isNight() ? 'NIGHT' : 'DAY', m.x + m.w / 2, m.y + h + 26, isNight() ? '#5a4aa0' : '#c07a10', 7, { center: true }); text(`$${money}`, m.x + m.w / 2, m.y + h + 37, C.uiB, 7, { center: true }); }
   if (m.money && !m.info) { box(m.x, m.y + h + 2, m.w, 18); text(`$${money}`, m.x + m.w / 2, m.y + h + 14, C.uiB, 7, { center: true }); }
   m.items.slice(top, top + vis).forEach((it, k) => {
     const i = k + top;
-    text(it.label, m.x + 16, m.y + 15 + k * 13, it.disabled ? '#a0a6b8' : C.uiB);
-    if (i === m.i) { const cy = m.y + 9 + k * 13; g.fillStyle = C.uiB; for (let r = 0; r < 4; r++) g.fillRect(m.x + 8 + r, cy + r, 1, 8 - r * 2); }
+    text(it.label, m.x + 16, m.y + 15 + k * rowH, it.disabled ? '#a0a6b8' : C.uiB);
+    if (i === m.i) { const cy = m.y + 9 + k * rowH; g.fillStyle = C.uiB; for (let r = 0; r < 4; r++) g.fillRect(m.x + 8 + r, cy + r, 1, 8 - r * 2); }
   });
   g.fillStyle = C.uiB;
   if (top > 0) { g.fillRect(m.x + m.w - 9, m.y + 4, 5, 1); g.fillRect(m.x + m.w - 8, m.y + 3, 3, 1); }
