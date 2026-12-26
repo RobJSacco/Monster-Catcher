@@ -46,6 +46,25 @@ const WEB = path.resolve(process.argv[2] || 'web');
   await press('ArrowDown'); await press('KeyZ'); await press('KeyX');
   if (!(await alive())) fails.push('all-disabled menu: game loop stopped');
   if (await ev(() => !!menu)) fails.push('all-disabled menu: B did not close it');
+  // WebView 83 ignores both properties. Check actual tap targets, including the full A/B circles.
+  await p.setViewportSize({ width: 360, height: 720 });
+  fails.push(...await ev(() => {
+    const size = document.getElementById('ba').getBoundingClientRect().width;
+    const style = document.querySelector('style');
+    style.textContent = style.textContent.replace(/\b(inset|aspect-ratio)(?=\s*:)/g, 'unsupported-$1');
+    resize();
+    const bad = [];
+    if (document.getElementById('app').clientHeight < innerHeight - 1) bad.push('phone: controls only fill part of the window');
+    for (const button of document.querySelectorAll('[data-k], #dpad .hl')) {
+      const target = button.closest('[data-k], #dpad'), r = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const key = button.dataset.k || 'd-pad ' + button.classList[1];
+      if (!target.contains(hit)) bad.push('phone: cannot tap ' + key);
+      if (button.classList.contains('btn') && (Math.abs(r.width - size) > 1 || Math.abs(r.height - size) > 1))
+        bad.push('phone: ' + key + ' lost its full round target');
+    }
+    return bad;
+  }));
   await b.close();
   const all = fails.concat(errs.map(e => 'page error: ' + e));
   console.log(all.length ? 'SHOPTEST FAILED\n' + all.join('\n') : `SHOPTEST PASSED (${shops.length} shops)`);

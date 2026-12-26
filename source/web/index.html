@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;background:#2b2f45;overflow:hidden;touch-action:none;font-family:system-ui,sans-serif}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #screenwrap{flex:0 0 auto;height:56%;display:flex;align-items:center;justify-content:center;padding:12px 10px 4px}
 #screen{image-rendering:pixelated;image-rendering:crisp-edges;border-radius:6px;box-shadow:0 0 0 4px #15182a,0 6px 18px rgba(0,0,0,.5);background:#000}
 #pad{flex:1;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 6% 4%}
@@ -23,6 +23,8 @@ html,body{margin:0;height:100%;background:#2b2f45;overflow:hidden;touch-action:n
 #dpad .c{position:absolute;left:42%;top:42%;width:16%;height:16%;border-radius:50%;background:#2b3050}
 #btns{position:relative;width:min(40vw,38vh);height:min(32vw,30vh)}
 .btn{position:absolute;width:44%;aspect-ratio:1;border-radius:50%;background:#b8325a;box-shadow:0 4px 0 #6e1c36;color:#f3c7d4;font-weight:800;font-size:min(6vw,5vh);display:flex;align-items:center;justify-content:center;touch-action:none}
+/* Older Android WebViews lack aspect-ratio. Vertical padding uses the button width. */
+@supports not (aspect-ratio:1){.btn::before{content:"";padding-top:100%}}
 .btn.on{transform:translateY(3px);box-shadow:0 1px 0 #6e1c36;background:#d04070}
 #ba{right:0;top:0}#bb{left:0;bottom:0}
 #start{position:absolute;left:60%;bottom:17%;transform:translateX(-50%);width:min(22vw,20vh);height:min(6vw,5.5vh);border-radius:99px;background:#15182a;color:#8a92b8;font-size:min(3vw,2.6vh);font-weight:700;letter-spacing:.1em;display:flex;align-items:center;justify-content:center;touch-action:none}
