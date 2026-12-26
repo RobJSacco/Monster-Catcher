@@ -24,7 +24,6 @@ const WEB = path.resolve(process.argv[2] || path.join(__dirname, '..', 'web'));
 // '#' = any number), names, why]. Only these exact problems are tolerated; anything else on the same screen, a page
 // error, or a scene that draws nothing always fails. Take a name out when its problem is fixed.
 const KNOWN = [
-  ['pause menu', '"$#" runs off the screen', [''], 'the clock box under the 9-item pause menu ends at y 157 (screen is 144), so the $money line never shows'],
   ['battle HUD', '"*" overlaps "BRN"', ('BLOODWHINE BUCKETLING BURROWKEEP CANDLEPINE CHATTERJAB CINDERMOTH CRUMBLEDGE DRILLSHADE FLOATBLOOM FORTWARDEN GLADEPROWL LUNKERLING ' +
     'NIGHTCHIRP PERCHSPARK PITCHERLET QUEENCONCH RINGBANDIT SALTWRAITH SALVOGHAST SCRUBWIDOW SHELLHATCH SPRINGMAID SPRINGWYRM STILTCHICK STORMCREST STREAMTRESS ' +
     'STRIKEPINE SWAMPELDER THISTLEHARE TOOTHSHARD TUNNELBACK').split(' '), 'foe HP box: a 10-11 letter name runs into the status tag (BRN, PAR...) right-aligned at x 60'],
