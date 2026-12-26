@@ -161,6 +161,22 @@ function world() {
     }, id);
     fails.push(...bad);
   }
+  // Both parcels go to the same sailor at the original south-wall tile.
+  fails.push(...await p.evaluate(() => {
+    __fresh(); money = 0; bag = {}; quests = { parcel_beacon: 'active', ice_bigwater: 'active' };
+    __enter('beacon');
+    const st = __standFor(8, 22);
+    if (!st) return ['cannot reach Rook at (8,22)'];
+    const bad = [];
+    for (let i = 1; i <= 3; i++) {
+      const r = __talk(...st, 'read');
+      if (r.errs.length || r.stuck) return ['stuck talking to Rook with both parcels'];
+      const delivered = ['parcel_beacon', 'ice_bigwater'].filter(id => quests[id] === 'delivered');
+      if (delivered.length !== Math.min(i, 2)) bad.push(`Rook: ${delivered.length} parcels delivered after ${i} talks`);
+    }
+    if (money !== 2300 || bag.tide_pearl !== 1 || bag.herb_elixir !== 1) bad.push('Rook did not pay each reward exactly once');
+    return bad;
+  }));
   await b.close();
   const u = [...new Set(fails.concat(perr.map(e => 'page error: ' + e)))];
   console.log(u.length ? `TALKTEST FAILED (${u.length})\n` + u.slice(0, 60).join('\n') + (u.length > 60 ? `\n... and ${u.length - 60} more` : '')

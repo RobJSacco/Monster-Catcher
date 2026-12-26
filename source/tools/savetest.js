@@ -332,6 +332,15 @@ const same = (a, b) => canon(strip(a)) === canon(strip(b));
     const s = JSON.parse(r.saved); kept(tag, sv, s); complete(tag, s);
     if (r.pos[0] !== a || !Array.isArray(s.story) || s.story.length || s.champion !== false || s.legendDone !== false) F(tag, `area or new fields wrong: ${r.pos[0]} ${JSON.stringify([s.story, s.champion, s.legendDone])}`);
   }
+  // Before Fish on ice, the player or follower could stand at (7,21) by Rook.
+  for (const n of [2, 3]) for (const x of [7, 6]) {
+    const tag = `${n}-badge v0.47 save by Rook at ${x},21`; extra++;
+    const sv = Object.assign(clone(FIX), { badges: ['coquina', 'blossom', 'liftoff'].slice(0, n), area: 'beacon', x, y: 21, bx: x + 1, by: 21 });
+    const r = await boot(tag, JSON.stringify(sv), null, false);
+    if (!r.saved) { F(tag, 'did not save'); continue; }
+    const s = JSON.parse(r.saved); kept(tag, sv, s);
+    if (s.bx !== sv.bx || s.by !== sv.by) F(tag, `follower moved to ${s.bx},${s.by}`);
+  }
   for (const n of [2, 3]) { const { p } = await open(JSON.stringify(Object.assign(clone(FIX), { badges: ['coquina', 'blossom', 'liftoff'].slice(0, n), area: 'town', x: 7, y: 22, bx: 7, by: 21 })));
     const there = await p.evaluate(() => { __pick('CONTINUE'); __press('a'); __frames(30); return npcs.some(q => q.beat === 'b1_lab'); }); await shut(p); if (!there) F(`${n}-badge save`, 'Tully is not in Palm Haven'); }
   await b.close();

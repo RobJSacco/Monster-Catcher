@@ -596,8 +596,8 @@
    },
    "to": {
     "area": "beacon",
-    "x": 7,
-    "y": 21,
+    "x": 8,
+    "y": 22,
     "sprite": "sailor",
     "name": "Rook",
     "dir": "up"
