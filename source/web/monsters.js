@@ -1229,7 +1229,16 @@ function battleCatch(podId) {
   } });
 }
 // losing (all fainted, or a forfeit): home to Mom, team healed, order restored. No money lost.
-function whiteout() { B.over = true; restoreOrder(); healAll(); goScene('world', () => { setArea('town'); player = ent(7, 21, SPR.player, 'down'); buddy = ent(7, 22, buddyArt(), 'up'); B = null; say(['Mom: "Oh my! Let me patch everyone up."', 'Your team was fully healed!']); }); }
+function whiteout() {
+  B.over = true; restoreOrder(); healAll();
+  goScene('world', () => {
+    const lostChain = setArea('town');
+    player = ent(7, 21, SPR.player, 'down'); buddy = ent(7, 22, buddyArt(), 'up'); B = null;
+    const msgs = ['Mom: "Oh my! Let me patch everyone up."', 'Your team was fully healed!'];
+    if (lostChain) msgs.push('The TRAILSCOPE chain was broken.');
+    say(msgs);
+  });
+}
 // v0.21.1 (Rob): trainer battles have FORFEIT instead of RUN; it counts as a loss (same as a whiteout). A confirms, B backs out.
 function battleForfeit() {
   openMenu({ x: 94, y: 100, w: 66, onBack: () => { menu = null; B.mode = 'menu'; }, items: [{ label: 'FORFEIT', fn: () => { menu = null; B.mode = 'msg';
@@ -1926,16 +1935,20 @@ function scopeScan() {
   scopePatch = { x, y, area: areaName, m: scopeMon(scope.f) };
   sfx.grass(); setTimeout(() => sfx.grass(), 120);
 }
-// after each step: patch encounters, patch timeout; returns true if a scope encounter started or random ones are paused
+function checkScopeRange() {
+  const P = scopePatch;
+  if (P && Math.max(Math.abs(player.x - P.x), Math.abs(player.y - P.y)) > 8) {
+    scopePatch = null; breakChain('The grass went still. The TRAILSCOPE chain was broken.');
+  }
+}
+// After each step, including hops: true if a scope encounter started or random ones are paused.
 function scopeStep() {
   const P = scopePatch; if (!P) return false;
-  if (P.area !== areaName) { scopePatch = null; breakChain('The TRAILSCOPE chain was broken.'); return false; }
   if (player.x === P.x && player.y === P.y) {
     const m = P.m; scopePatch = null; m.scoped = true;
     scopeChain = { id: scope.f.id, n: chainOf(scope.f.id) + 1 };
     encFoe = m; encFlash = .9; sfx.encounter(); return true;
   }
-  if (Math.max(Math.abs(player.x - P.x), Math.abs(player.y - P.y)) > 8) { scopePatch = null; breakChain('The grass went still. The TRAILSCOPE chain was broken.'); return false; }
   return tileAt(player.x, player.y) === ',';
 }
 

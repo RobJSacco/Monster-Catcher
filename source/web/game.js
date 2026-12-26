@@ -2491,6 +2491,11 @@ const AREAS = { town: buildTown(), trail: buildTrail(), cane: buildCane(), lox: 
   center_s: buildCenter('center2_s', ['spirit', 27, 7]), center2_s: buildCenter2('center_s'),
   bigwater: buildBigwater(), gym5: buildGym5(), center_bw: buildCenter('center2_bw', ['bigwater', 27, 18]), center2_bw: buildCenter2('center_bw'), starlight: buildStarlight(), gym4: buildGym4(), center_sc: buildCenter('center2_sc', ['starlight', 35, 18]), center2_sc: buildCenter2('center_sc') };
 function setArea(name, loading) { // loading: story people wait until the save is in (resetWorld)
+  const leaving = !loading && name !== areaName, lostChain = leaving && scopeChain.n > 0;
+  if (leaving) {
+    scopePatch = null;
+    breakChain();
+  }
   areaName = name; AREA = AREAS[name];
   ({ MW, MH, map, signs, buildings } = AREA);
   for (const s of signs) map[s.y][s.x] = 'S';
@@ -2512,6 +2517,7 @@ function setArea(name, loading) { // loading: story people wait until the save i
   for (const [id, t] of Object.entries(DATA.trainers)) if (t.area === name) npcs.push(Object.assign(ent(t.x, t.y, SPR[t.sprite], t.dir), { home: [t.x, t.y], r: 0, trainer: id, text: [t.after], wait: 1e9 }));
   if (!loading) placePeople();
   trainerEv = null;
+  return lostChain; // callers include the notice alongside any arrival dialog
 }
 const SOLID = { I: 1, x: 1, f: 1, N: 1, u: 1, a: 1, d: 1, h: 1, H: 1, D: 1, c: 1, j: 1, Z: 1, k: 1, K: 1, O: 1, M: 1, T: 1, '~': 1, F: 1, S: 1, P: 1, Y: 1, L: 1, W: 1, C: 1, Q: 1, V: 1, p: 1, t: 1, R: 1, G: 1, q: 1, n: 1, '<': 1, '>': 1 };
 
@@ -2536,7 +2542,7 @@ function resetWorld(save) {
 function warp(name, x, y, dirOverride) {
   const d = dirOverride || player.dir;
   goScene('world', () => {
-    setArea(name);
+    if (setArea(name)) say(['The TRAILSCOPE chain was broken.']);
     const [dx, dy] = DIRS[d];
     player = ent(x, y, SPR.player, d);
     const bx = x - dx, by = y - dy, okB = bx >= 0 && by >= 0 && bx < MW && by < MH && !SOLID[map[by][bx]];
@@ -2780,7 +2786,17 @@ function updateWorld(dt) {
   // player
   if (player.moving) {
     player.t += dt;
-    if (player.t >= player.dur) { player.moving = false; player.px = player.x * TS; player.py = player.y * TS; chain = true; const hop = player.hop; player.hop = false; const wt = AREA.warps && AREA.warps.find(w => w.x === player.x && w.y === player.y); if (wt) { chain = false; sfx.move(); warp(wt.to, wt.tx, wt.ty, wt.dir); return; } if (checkTrainers()) return; if (wanderStep()) return; if (!hop && tileAt(player.x, player.y) === ',') { sfx.grass(); if (scopeStep() || tryEncounter()) return; } }
+    if (player.t >= player.dur) {
+      player.moving = false; player.px = player.x * TS; player.py = player.y * TS; chain = true;
+      const hop = player.hop; player.hop = false;
+      const wt = AREA.warps && AREA.warps.find(w => w.x === player.x && w.y === player.y);
+      if (wt) { chain = false; sfx.move(); warp(wt.to, wt.tx, wt.ty, wt.dir); return; }
+      checkScopeRange(); // even when a trainer or wanderer interrupts this step
+      if (checkTrainers() || wanderStep() || dialog) return;
+      const grass = !hop && tileAt(player.x, player.y) === ',';
+      if (grass) sfx.grass();
+      if (scopeStep() || (grass && tryEncounter())) return;
+    }
   }
   if (!player.moving) {
     if (jp('start')) { sfx.ok(); pauseMenu(); return; }

@@ -5,6 +5,7 @@
 //     onto its tile must work (it threw: no target registered)
 //  2. the TRAILSCOPE list on its last row as the clock crosses into the hour where that route's table is shorter, then A
 //     (the cursor pointed past the end and threw). The route is picked from the data at run time; no shrinking table fails.
+//  3. TRAILSCOPE distance on roads, route exits, ledge encounters and the trip home after a loss.
 // The game loop runs on a test-driven clock (requestAnimationFrame stepped by the test, as in savetest.js) and seeded
 // random rolls, so every key press lands on a known frame and nothing waits on wall time.
 // Usage: node tools/worldtest.js [webDir]   -> exit 1 on any failure.
@@ -106,7 +107,43 @@ function helpers() {
     return done();
   });
 
+  // 3. River Road South: walk along the road, leave by the north exit, and hop onto shaking grass.
+  await run('scope chain on the road and over ledges', () => {
+    const { bad, P, is, ok, field, put } = __T(), e0 = __errs.length;
+    setArea('river');
+    const id = routeTable()[0][0], patch = () => ({ area: 'river', x: 5, y: 16, m: newMon(id, 5) });
+    scope = { f: { id } }; scopeChain = { id, n: 1 }; scopePatch = patch();
+    put(12, 14, 'right');
+    P('right'); __frames(20);
+    ok(player.x === 13 && scopePatch && chainOf(id) === 1, 'eight tiles away should keep the patch and chain');
+    P('right'); __frames(20);
+    ok(player.x === 14 && !scopePatch && !chainOf(id), 'nine tiles away on the road should end the search');
+    is('dialog', 'chain break on the road'); field('after the chain breaks');
+
+    for (const active of [false, true]) {
+      setArea('river'); put(12, 0, 'up');
+      scopeChain = { id, n: 2 }; scopePatch = active ? { ...patch(), x: 10, y: 2 } : null;
+      P('up'); __frames(25);
+      ok(areaName === 'spirit' && !scopePatch && !chainOf(id), `leaving with patch=${active} should clear the chain`);
+      is('dialog', 'chain break on exit'); field('after leaving the route');
+    }
+
+    setArea('river'); put(5, 14, 'down');
+    scopeChain = { id, n: 1 }; scopePatch = patch();
+    const foe = scopePatch.m;
+    P('down'); __frames(35);
+    ok(player.y === 16 && !scopePatch && encFoe === foe && foe.scoped && chainOf(id) === 2, 'hop should meet the scoped monster once');
+    __frames(65);
+    if (ok(scene === 'battle' && B, 'the scoped battle should start')) {
+      whiteout(); __frames(25);
+      ok(areaName === 'town' && !chainOf(id), 'being sent home should break the chain');
+      const msg = dialog && dialog.pages.flat().join(' ');
+      ok(msg && msg.includes('fully healed') && msg.includes('chain was broken'), 'show both healing and chain loss');
+    }
+    return { bad, errs: __errs.slice(e0) };
+  });
+
   await b.close();
-  console.log(fails.length ? `WORLDTEST FAILED (${fails.length})\n` + fails.join('\n') : 'WORLDTEST PASSED (2 checks)');
+  console.log(fails.length ? `WORLDTEST FAILED (${fails.length})\n` + fails.join('\n') : 'WORLDTEST PASSED (3 checks)');
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error('WORLDTEST ERROR:', e); process.exit(2); });
