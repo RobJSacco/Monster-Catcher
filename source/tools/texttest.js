@@ -25,29 +25,6 @@ const WEB = path.resolve(process.argv[2] || path.join(__dirname, '..', 'web'));
 // error, or a scene that draws nothing always fails. Take a name out when its problem is fixed.
 const KNOWN = [
   ['pause menu', '"$#" runs off the screen', [''], 'the clock box under the 9-item pause menu ends at y 157 (screen is 144), so the $money line never shows'],
-  ['battle HUD', '"*" overlaps "BRN"', ('BLOODWHINE BUCKETLING BURROWKEEP CANDLEPINE CHATTERJAB CINDERMOTH CRUMBLEDGE DRILLSHADE FLOATBLOOM FORTWARDEN GLADEPROWL LUNKERLING ' +
-    'NIGHTCHIRP PERCHSPARK PITCHERLET QUEENCONCH RINGBANDIT SALTWRAITH SALVOGHAST SCRUBWIDOW SHELLHATCH SPRINGMAID SPRINGWYRM STILTCHICK STORMCREST STREAMTRESS ' +
-    'STRIKEPINE SWAMPELDER THISTLEHARE TOOTHSHARD TUNNELBACK').split(' '), 'foe HP box: a 10-11 letter name runs into the status tag (BRN, PAR...) right-aligned at x 60'],
-  ['battle: catch menu', '"* x# #%" runs off the screen', ['SPOTLIGHT POD'], "pod list: 'SPOTLIGHT POD x5 29%' is wider than the 108px menu and runs off the right edge"],
-  ['battle INFO', 'cut (*)', [ // which text was cut and how many of its lines still show
-    'ability blind_eye effect, 3 of 4 lines', 'ability comb_shimmer description, 2 of 3 lines',
-    'ability copycat description, 2 of 3 lines', 'ability line_charge description, 2 of 3 lines',
-    'ability paired_flight description, 2 of 3 lines', 'ability safe_passage description, 2 of 3 lines',
-    'ability shell_pry description, 2 of 3 lines', 'ability slow_burn description, 2 of 3 lines',
-    'ability spring_boil description, 2 of 3 lines', 'move anvil_drop, 2 of 3 lines',
-    'move body_check, 2 of 3 lines', 'move cave_in, 2 of 3 lines', 'move chomp, 2 of 3 lines',
-    'move cinder_spit, 2 of 3 lines', 'move clear_wind, 2 of 3 lines', 'move crossing_over, 2 of 4 lines',
-    'move death_roll, 2 of 3 lines', 'move dune_stomp, 2 of 3 lines', 'move echo_pulse, 2 of 3 lines',
-    'move ember_cage, 2 of 3 lines', 'move flit_strike, 2 of 3 lines', 'move hand_off, 2 of 3 lines',
-    'move hind_kick, 2 of 4 lines', 'move leaf_flick, 2 of 3 lines', 'move marsh_lunge, 2 of 3 lines',
-    'move night_nip, 2 of 3 lines', 'move pebble_shot, 2 of 3 lines', 'move rock_slam, 2 of 4 lines',
-    'move sand_blast, 2 of 3 lines', 'move seed_pelt, 2 of 3 lines', 'move shard_field, 2 of 3 lines',
-    'move shell_crush, 2 of 3 lines', 'move silt_surge, 2 of 3 lines', 'move snare_web, 2 of 3 lines',
-    'move spark_relay, 2 of 3 lines', 'move spin_out, 2 of 3 lines', 'move static_snap, 2 of 3 lines',
-    'move toxic_barbs, 2 of 3 lines', 'move vine_lash, 2 of 3 lines', 'move ward_off, 2 of 3 lines',
-    'move whirl_trap, 2 of 3 lines', 'move wrap_up, 2 of 3 lines'],
-    'the INFO move / ability detail is 111px wide: 2 lines of description (+ move notes), 3 of ability effect; longer ones are cut'],
-  ['battle INFO', 'cut (*)', ['"Grounded monsters switching in are badly", 2 of 3 lines'], 'INFO side pages give each condition 2 lines; the TOXIC BARBS note needs 3'],
 ];
 
 // runs in the page before the game: frames are stepped by the test; daytime, no weather unless a scene sets it, seeded dice
@@ -86,6 +63,7 @@ function recorder() {
     if (top && !r.t.some(t => t.s === top && t.box && t.box.x === at.x && t.box.y === at.y)) { F(where, `the ${dialog ? 'dialog' : 'menu'} on top was not drawn (no ${JSON.stringify(top)})`); return; }
     for (const t of r.t) {
       const q = JSON.stringify(t.s.length > 40 ? t.s.slice(0, 40) + '...' : t.s);
+      if (where.startsWith('battle HUD') && t.s.startsWith('PODS x') && t.x1 > 78) F(where, `${q} runs into the command menu`);
       if (t.x0 < -.5 || t.x1 > VW + .5 || t.top < -.5 || t.y > VH + .5) F(where, `${q} runs off the screen (x ${t.x0.toFixed(0)}..${t.x1.toFixed(0)})`);
       else if (t.box && (t.x0 < t.box.x + 1.5 || t.x1 > t.box.x + t.box.w - 1.5 || t.y > t.box.y + t.box.h - 1)) F(where, `${q} spills out of its box (x ${t.x0.toFixed(1)}..${t.x1.toFixed(1)}, box ${t.box.x}..${t.box.x + t.box.w})`);
     }
@@ -191,6 +169,20 @@ function scenes() {
   for (const k of MV) S(`battle INFO moves (${MOVES[k].name})`, () => battle(mon(ids[5], 50), () => { team[0].moves = MV.slice(0, 5).concat(k).map(id => ({ id, pp: MOVES[id].pp })); B.mode = 'info'; B.info = { tgt: 0, page: 1, pick: 5 }; }));
   for (const k of AB) S(`battle INFO abilities (${ABIL[k].name})`, () => battle(mon(ids[5], 50), () => { team[0].abils = AB.filter(a => a !== k).slice(0, 3).concat(k); B.mode = 'info'; B.info = { tgt: 0, page: 2, pick: 3 }; }));
   { base(); const n = podIds().length; for (let i = 0; i < n; i++) S('battle: catch menu', () => battle(mon(ids[4], 50), () => { B.mode = 'msg'; battleCatch(); menu.i = i; })); }
+  // Larger stacks and a weakened foe put both a long count and 100% on the same row.
+  S('battle HUD: full catch chance', () => battle(mon(ids[4], 50, { hp: 1, status: 'slp' }), () => { for (const id of podIds()) bag[id] = 999; }));
+  S('battle: full catch chance', () => battle(mon(ids[4], 50, { hp: 1, status: 'slp' }), () => { for (const id of podIds()) bag[id] = 999; battleCatch(); menu.i = podIds().indexOf('spotlight_pod'); }));
+  // A long foe name next to "Not very effective x0.25" must clear the edge of the INFO panel.
+  S('battle INFO quarter damage', () => battle(mon(ids.find(id => SPECIES[id].name === 'STREAMTRESS')), () => {
+    team[0] = mon(ids.find(id => SPECIES[id].name === 'GAPELET')); team[0].moves = [{ id: 'dew_splash', pp: MOVES.dew_splash.pp }];
+    B.mode = 'info'; B.info = { tgt: 0, page: 1, pick: 0 };
+  }));
+  // Extra notes from both held items must fit below the sixth move, even on the foe's page.
+  S('battle INFO foe with items', () => battle(mon(big, 100, { item: 'oath_band' }), () => {
+    team[0].item = 'last_leaf'; team[0].hp = maxHp(team[0]);
+    B.foe.moves = MV.slice(0, 5).concat('crossing_over').map(id => ({ id, pp: MOVES[id].pp }));
+    B.mode = 'info'; B.info = { tgt: 2, page: 1, pick: 5 };
+  }));
   S('battle: level-up', () => battle(mon(ids[4], 50), () => { B.lvPop = { m: team[0], rows: [['HP', 300, 310], ['ATTACK', 200, 205], ['DEFENSE', 180, 199], ['S. ATK', 150, 151], ['S. DEF', 140, 141], ['SPEED', 99, 100]], done: () => { } }; }));
 }
 

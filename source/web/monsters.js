@@ -1207,7 +1207,9 @@ function battleCatch(podId) {
   const ps = podIds();
   if (!ps.length) { say(['You have no SEED PODS left!'], () => B.mode = 'menu'); return; }
   if (!podId && ps.length > 1) { B.mode = 'msg';
-    openMenu({ x: 52, y: 4, w: 108, info: itemInfo, onBack: () => { menu = null; B.mode = 'menu'; }, items: ps.map(id => ({ label: `${ITEMS[id].name} x${bag[id]} ${pctTxt(catchChance(id, B.foe))}`, id, fn: () => { menu = null; battleCatch(id); } })) });
+    const items = ps.map(id => ({ label: `${ITEMS[id].name} x${bag[id]} ${pctTxt(catchChance(id, B.foe))}`, id, fn: () => { menu = null; battleCatch(id); } }));
+    const w = Math.min(VW, Math.max(108, ...items.map(it => 24 + Math.ceil(measure(it.label))))); // cursor and right margin
+    openMenu({ x: VW - w, y: 4, w, info: itemInfo, onBack: () => { menu = null; B.mode = 'menu'; }, items });
     return; }
   podId = podId || ps[0];
   takeItem(podId);
@@ -1314,8 +1316,8 @@ function drawBattle() {
   drawFx(); drawWeather(B.wx && B.wx.kind);
   // status boxes
   const f = B.foe, me = lead();
-  box(4, 4, 80, 28); text(nameOf(f), 9, 15, C.uiB, 7); drawGender(Math.round(10 + measure(nameOf(f), 7)), 9, f.gender); text(`L${f.lv}`, 79, 15, C.uiB, 7, { right: true });
-  text('HP', 9, 26, C.uiB, 6); hpBar(20, 22, 58, B.dispFoe, maxHp(f)); if (f.status) text(f.status.toUpperCase(), 60, 15, '#a040a0', 6, { right: true });
+  box(4, 4, 80, f.status ? 37 : 28); text(nameOf(f), 9, 15, C.uiB, 7); drawGender(Math.round(10 + measure(nameOf(f), 7)), 9, f.gender); text(`L${f.lv}`, 79, 15, C.uiB, 7, { right: true });
+  text('HP', 9, 26, C.uiB, 6); hpBar(20, 22, 58, B.dispFoe, maxHp(f)); if (f.status) text(f.status.toUpperCase(), 9, 35, '#a040a0', 6);
   box(78, 61, 80, 39); text(nameOf(me), 83, 72, C.uiB, 7); drawGender(Math.round(84 + measure(nameOf(me), 7)), 66, me.gender); text(`L${me.lv}`, 153, 72, C.uiB, 7, { right: true });
   text('HP', 83, 82, C.uiB, 6); hpBar(94, 78, 58, B.dispMe, maxHp(me)); text(`${Math.round(B.dispMe)}/${maxHp(me)}`, 153, 89.5, C.uiB, 6, { right: true }); if (me.status) text(me.status.toUpperCase(), 83, 89.5, '#a040a0', 6);
   { const xf = B.xpAnim && B.xpShow && B.xpShow.m === me ? B.xpShow.f : B.xpShow && B.xpShow.m === me ? B.xpShow.f : xpFrac(me);
@@ -1324,7 +1326,9 @@ function drawBattle() {
   if (B.lvPop) { flushLayer(); drawLvPop(B.lvPop); }
   if (dialog) return;
   if (B.mode === 'menu') {
-    box(0, 100, 160, 44); text('What will', 8, 116, C.uiB, 7); text(nameOf(me) + ' do?', 8, 128, C.uiB, 7); text(`PODS x${podCount()}` + (!B.trainer && !B.practice && podIds().length ? `  CATCH ${pctTxt(catchChance(podIds()[0], B.foe))}` : ''), 8, 139, '#7a84a0', 6);
+    box(0, 100, 160, 44); text('What will', 8, 116, C.uiB, 7); text(nameOf(me) + ' do?', 8, 128, C.uiB, 7);
+    const pods = podIds(), line = `PODS x${podCount()}` + (!B.trainer && !B.practice && pods.length ? `  CATCH ${pctTxt(catchChance(pods[0], B.foe))}` : '');
+    text(line, 8, 139, '#7a84a0', Math.min(6, 6 * 66 / measure(line, 6))); // leave 4px before the command menu
     box(78, 100, 82, 44);
     ['FIGHT', 'INFO', 'TEAM', 'POD', B.trainer || B.practice ? 'FORFEIT' : 'RUN'].forEach((l, i) => { const x = 91 + (i % 2) * 36, y = 113 + (i >> 1) * 12; text(l, x, y, C.uiB, 6.5); if (i === B.sel) cursor(x - 8, y - 7); });
   } else if (B.mode === 'moves') {
@@ -1767,7 +1771,8 @@ function drawBattleInfo() {
   } else if (page === 'MOVES' || page === 'ABILITIES') { // list on top, live details of the highlighted entry below
     const m0 = v.tgt ? foe : me, opp = v.tgt ? me : foe, s2 = SPECIES[m0.id], AB = page === 'ABILITIES' ? abilsOf(m0) : [], m = { id: m0.id, lv: m0.lv, moves: page === 'MOVES' ? m0.moves : [] }, pick = Math.min(v.pick || 0, AB.length + m.moves.length - 1);
     text(`${v.tgt ? foeTag() : ''}${nameOf(m)}`, X, 23, C.uiB, 5.5); text(`Lv${m.lv}`, RX, 23, C.uiB, 5, { right: true });
-    const P = Math.min(11, 57 / (AB.length + m.moves.length)), H = P - 0.7, T = H * 0.74, rowY = i => 26 + i * P, hl = i => { g.fillStyle = pick === i ? '#d8f0e0' : '#f0f2f8'; g.fillRect(X - 2, rowY(i), RX - X + 4, H); if (pick === i) (H < 9 ? cursorS(X - 1, rowY(i) + (H - 6) / 2) : cursor(X - 1, rowY(i) + 1)); };
+    // Leave room for the highlighted entry's full description, including held-item notes.
+    const detailY = 72, P = Math.min(11, (detailY - 27) / (AB.length + m.moves.length)), H = P - 0.7, T = H * 0.74, rowY = i => 26 + i * P, hl = i => { g.fillStyle = pick === i ? '#d8f0e0' : '#f0f2f8'; g.fillRect(X - 2, rowY(i), RX - X + 4, H); if (pick === i) (H < 9 ? cursorS(X - 1, rowY(i) + (H - 6) / 2) : cursor(X - 1, rowY(i) + 1)); };
     AB.forEach((ab, i) => { hl(i); text(ABIL[ab].name, X + 5, rowY(i) + T, C.uiB, Math.min(5, H * 0.65)); text('ABILITY', RX, rowY(i) + T, dark, Math.min(4.2, H * 0.55), { right: true }); });
     m.moves.forEach((mv, i) => {
       const M = MOVES[mv.id], y = rowY(i + AB.length), e = effMult(M.type, opp); hl(i + AB.length);
@@ -1775,8 +1780,8 @@ function drawBattleInfo() {
       g.fillStyle = TYPECOL[M.type]; g.fillRect(RX - 40, y + 1, 30, H - 2); text(M.type.toUpperCase(), RX - 25, y + H / 2 + 1.4, '#fff', Math.min(4, H * 0.5), { center: true, outline: '#283048' });
       if (M.category !== 'status' && effMark(e)) text(effMark(e), RX, y + T + 0.5, effCol(e), Math.min(6, H * 0.8), { right: true });
     });
-    g.fillStyle = '#9aa4c0'; g.fillRect(X - 2, 83, RX - X + 4, 1);
-    drawDetailBody(pick < AB.length ? { kind: 'ability', mon: m0, ab: AB[pick] } : { kind: 'move', mon: m0, mv: m.moves[pick - AB.length], opp }, X, 84, RX - X);
+    g.fillStyle = '#9aa4c0'; g.fillRect(X - 2, detailY - 1, RX - X + 4, 1);
+    drawDetailBody(pick < AB.length ? { kind: 'ability', mon: m0, ab: AB[pick], opp } : { kind: 'move', mon: m0, mv: m.moves[pick - AB.length], opp }, X, detailY, RX - X);
   } else if (page === 'SPEED ORDER') {
     const sa = Math.floor(effSpe(me, 'me')), sb = Math.floor(effSpe(foe, 'foe'));
     const rows = sa >= sb ? [[me, 'me', sa, foe], [foe, 'foe', sb, me]] : [[foe, 'foe', sb, me], [me, 'me', sa, foe]];
@@ -1818,7 +1823,8 @@ function drawBattleInfo() {
     for (const e of items.slice(0, 4)) {
       g.fillStyle = '#f0f2f8'; g.fillRect(X - 1, y - 8, RX - X + 2, 26);
       text(e.name, X + 2, y, C.uiB, 5.5);
-      wrap(e.desc, RX - X - 4, 4.6).slice(0, 2).forEach((l, i) => text(l, X + 2, y + 8 + i * 6, dark, 4.6));
+      const lines = wrap(e.desc, RX - X - 4, 4.6);
+      lines.forEach((l, i) => text(l, X + 2, y + (lines.length > 2 ? 6 + i * 5.5 : 8 + i * 6), dark, 4.6));
       y += 30;
     }
     if (page === 'FIELD') text(`Weather: ${B.wx ? WEATHER[B.wx.kind].name : 'none'}   ${isNight() ? 'Night' : 'Day'}`, (X + RX) / 2, 138, dark, 4, { center: true });
@@ -2124,27 +2130,27 @@ function abilityMechanic(id) {
     default: return '';
   }
 }
-function drawDetailBody(d, x, y, w) { // fits in ~58px of height
+function drawDetailBody(d, x, y, w) { // 68px in battle INFO, ~58px elsewhere
   const L = x, R = x + w, dark = '#5a6070';
   if (d.kind === 'ability') {
     const abId = d.ab || abilsOf(d.mon)[0], a = ABIL[abId];
     text(a.name, L, y + 9, C.uiB, 6.5); text('ABILITY', R, y + 9, dark, 4.4, { right: true });
-    let yy = y + 19; for (const l of wrap(a.desc, w, 5).slice(0, 2)) { text(l, L, yy, C.uiB, 5); yy += 7; }
+    let yy = y + (d.opp ? 17 : 19); for (const l of wrap(a.desc, w, 5).slice(0, d.opp ? 3 : 2)) { text(l, L, yy, C.uiB, 5); yy += 7; }
     yy += 2; text('EFFECT', L, yy, dark, 4.2); yy += 7;
-    for (const l of wrap(abilityMechanic(abId) || '-', w, 4.8).slice(0, 3)) { text(l, L, yy, C.uiB, 4.8); yy += 6.5; }
+    for (const l of wrap(abilityMechanic(abId) || '-', w, 4.8).slice(0, d.opp ? 4 : 3)) { text(l, L, yy, C.uiB, 4.8); yy += 6.5; }
     return;
   }
   const M = MOVES[d.mv.id];
   text(M.name, L, y + 9, C.uiB, 6.5); catIcon(M.category, R - 52, y + 3); text(M.category.toUpperCase(), R, y + 9, dark, 4.4, { right: true });
   const half = w / 2, rows = [['Power', M.category === 'status' ? '-' : M.power], ['Accuracy', M.accuracy], ['PP', `${d.mv.pp}/${M.pp}`], ['Priority', prioTxt(d.mv.id)], ['Contact', M.category === 'physical' ? 'Yes' : 'No'], ['Type', M.type.toUpperCase()]];
-  rows.forEach(([k, v2], i) => { const cx = L + (i % 2) * (half + 3), cy = y + 18 + (i >> 1) * 7; text(k, cx, cy, dark, 4.6); text(String(v2), cx + half - 5, cy, k === 'Type' ? TYPECOL[M.type] : C.uiB, 4.6, { right: true }); });
-  let yy = y + 41;
+  rows.forEach(([k, v2], i) => { const cx = L + (i % 2) * (half + 3), cy = y + (d.opp ? 16 + (i >> 1) * 6 : 18 + (i >> 1) * 7); text(k, cx, cy, dark, 4.6); text(String(v2), cx + half - 5, cy, k === 'Type' ? TYPECOL[M.type] : C.uiB, 4.6, { right: true }); });
+  let yy = y + (d.opp ? 34 : 41);
   if (d.opp && M.category !== 'status') {
     const e = effMult(M.type, d.opp), word = e === 0 ? 'No effect' : e > 1 ? 'Super effective' : e < 1 ? 'Not very effective' : 'Normal damage';
-    text(`vs ${nameOf(d.opp)}: ${effMark(e)} ${word} x${e}`, L, yy, effCol(e), 4.6); yy += 6.5;
+    text(`vs ${nameOf(d.opp)}: ${word} x${e}`, L, yy, effCol(e), 4.6); yy += 5.5;
   }
   const notes = moveNotes(d.mv.id, d.mon, d.opp || null);
-  for (const l of wrap(M.desc + (notes !== 'None' ? ' ' + notes + '.' : ''), w, 4.6).slice(0, d.opp ? 2 : 3)) { text(l, L, yy, dark, 4.6); yy += 6.5; }
+  for (const l of wrap(M.desc + (notes !== 'None' ? ' ' + notes + '.' : ''), w, 4.6).slice(0, d.opp ? 6 : 3)) { text(l, L, yy, dark, 4.6); yy += d.opp ? 5.5 : 6.5; }
 }
 
 // ---------- trainer card + badges (v0.16) ----------
