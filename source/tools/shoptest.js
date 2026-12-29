@@ -17,6 +17,23 @@ const WEB = path.resolve(process.argv[2] || 'web');
   const fails = [];
   const alive = async () => { const t0 = await ev(() => time); await p.waitForTimeout(120); return (await ev(() => time)) > t0; };
   const shops = await ev(() => Object.keys(DATA.shops));
+  // The zero/one loop never enables BUY 5 or BUY 10. Check both sides of each price boundary.
+  for (const qty of [5, 10]) for (const short of [1, 0]) {
+    const id = await ev(([qty, short]) => {
+      const id = DATA.shops.acorn_market[0];
+      dialog = null; money = qty * ITEMS[id].price - short; bag[id] = 2;
+      shopMenu('acorn_market');
+      return id;
+    }, [qty, short]);
+    await press('KeyZ');
+    const disabled = await ev(q => menu?.items.find(it => it.label.slice(0, 7).trim() === 'BUY ' + q)?.disabled, qty);
+    if (disabled !== Boolean(short)) fails.push('BUY ' + qty + ' wrong availability, short by $' + short);
+    if (short) continue;
+    for (let i = 0; i < (qty === 5 ? 1 : 2); i++) await press('ArrowDown');
+    await press('KeyZ');
+    const result = await ev(id => [money, bag[id]], id);
+    if (result[0] !== 0 || result[1] !== 2 + qty) fails.push('BUY ' + qty + ' got cash,count ' + result);
+  }
   for (const shop of shops) for (const cash of ['zero', 'one']) {
     const n = await ev(s => DATA.shops[s].length, shop);
     for (let i = 0; i < n; i++) {
