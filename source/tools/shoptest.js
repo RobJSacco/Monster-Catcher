@@ -29,16 +29,39 @@ const WEB = path.resolve(process.argv[2] || 'web');
       for (let k = 0; k < 6; k++) await press('KeyX');
     }
   }
-  // v0.46.1 (Rob: backing out of the seed shop led to a broken SUPPLIES menu): back out of every list, then open
-  // every tab the back-out menu offers; every menu reached must list real shop items
+  // v0.46.1: B from a stand-alone counter says goodbye. In a two-counter shop
+  // it must return to the same pair of lists, even when we start on SKILL SEEDS.
+  const stock = await ev(() => DATA.shops);
   for (const shop of shops) {
+    const base = shop.replace(/_seeds$/, '');
+    const seeds = base + '_seeds';
     await ev(s => { dialog = null; menu = null; shopMenu(s); }, shop); await press('KeyX');
-    const tabs = await ev(() => menu && menu.items ? menu.items.length : 0);
-    for (let t = 0; t < tabs; t++) {
-      await ev(([s, t]) => { dialog = null; menu = null; shopMenu(s); }, [shop, t]); await press('KeyX');
-      for (let k = 0; k < t; k++) await press('ArrowDown');
+    if (!stock[base] || !stock[seeds]) {
+      if (!(await ev(() => !menu && !!dialog))) {
+        fails.push(shop + ': B did not leave the counter');
+        continue;
+      }
+      for (let k = 0; k < 6 && await ev(() => !!dialog); k++) await press('KeyX');
+      if (await ev(() => !!menu || !!dialog)) fails.push(shop + ': still at the counter after goodbye');
+      continue;
+    }
+    const tabs = await ev(() => menu && menu.items.map(row => row.label));
+    if (!tabs || tabs.length !== 2 || tabs[0] !== 'SUPPLIES' || tabs[1] !== 'SKILL SEEDS') {
+      fails.push(shop + ': wrong tabs after B: ' + JSON.stringify(tabs));
+      continue;
+    }
+    for (let t = 0; t < tabs.length; t++) {
+      if (t) {
+        await ev(s => { dialog = null; menu = null; shopMenu(s); }, shop); await press('KeyX');
+        await press('ArrowDown');
+      }
       await press('KeyZ');
-      if (!(await alive())) fails.push(`${shop}: back-out tab ${t}: game loop stopped`);
+      if (!(await alive())) fails.push(shop + ': back-out tab ' + t + ': game loop stopped');
+      const ids = await ev(() => menu && menu.items.map(row => row.id));
+      const expected = stock[t === 0 ? base : seeds];
+      if (!ids || ids.length !== expected.length || ids.some((id, i) => id !== expected[i])) {
+        fails.push(shop + ': ' + tabs[t] + ' opened the wrong list: ' + JSON.stringify(ids));
+      }
       for (let k = 0; k < 6; k++) await press('KeyX');
     }
   }
